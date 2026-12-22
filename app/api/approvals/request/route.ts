@@ -39,12 +39,21 @@ export async function POST(req: Request) {
 
     if (error) return NextResponse.json({ error: error.message }, { status: 500 });
 
-    const cashierName = (sale?.profiles as { full_name?: string } | null)?.full_name || "Cajero";
-    const itemsHtml = (sale?.sale_items || [])
-      .map(
-        (it: { quantity: number; subtotal: number; products?: { name?: string; unit_type?: string } | null }) =>
-          `<li>${it.quantity} ${it.products?.unit_type || ""} — ${it.products?.name || "Producto"} ($${Number(it.subtotal).toFixed(2)})</li>`
-      )
+    const rawProfiles = sale?.profiles as { full_name?: string } | { full_name?: string }[] | null;
+    const cashierName = Array.isArray(rawProfiles)
+      ? rawProfiles[0]?.full_name || "Cajero"
+      : rawProfiles?.full_name || "Cajero";
+
+    const itemsHtml = ((sale?.sale_items as unknown[]) || [])
+      .map((raw) => {
+        const it = raw as {
+          quantity: number;
+          subtotal: number;
+          products?: { name?: string; unit_type?: string } | { name?: string; unit_type?: string }[] | null;
+        };
+        const prod = Array.isArray(it.products) ? it.products[0] : it.products;
+        return `<li>${it.quantity} ${prod?.unit_type || ""} — ${prod?.name || "Producto"} ($${Number(it.subtotal).toFixed(2)})</li>`;
+      })
       .join("");
 
     const baseUrl = process.env.APP_BASE_URL || "http://localhost:3000";
